@@ -27,6 +27,26 @@ def bi(tag, d, cls="", extra=""):
         tag, c, e, a(d["en"]), a(d["it"]), d["en"], tag)
 
 
+# Rifiniture tipografiche del solo sito: si applicano qui e non in data.py, che e in comune con il CV
+SEP = ' <span class="sep-l">%s</span> '          # barra in un elemento suo: il CSS la alleggerisce
+UNITI = ("Ore di didattica", "Teaching Hours", "Q1 Journals", "riviste Q1")   # non si spezzano a fine riga
+
+
+def sep(s, c):
+    return s.replace(" %s " % c, SEP % c)
+
+
+def uniti(s):
+    for g in UNITI:
+        s = s.replace(g, g.replace(" ", "&nbsp;"))
+    return s
+
+
+def ogni(f, d):
+    """Applica f al testo di ciascuna lingua."""
+    return {l: f(t) for l, t in d.items()}
+
+
 LAYOUTS = {
     "1-completo": {
         "name": {"en": "Full", "it": "Completo"},
@@ -42,7 +62,8 @@ LAYOUTS = {
                  "it": "elenchi lunghi collassati, progetti in alto"},
         "order": ["about", "metrics", "education", "research", "publications", "awards",
                   "projects", "teaching", "supervision", "contact"],
-        "collapse": {"teaching": 4, "supervision": None}, "cols": {}, "metrics": "m-card", "roles": "rule",
+        # 5 = i corsi in corso: restano tutti visibili, quelli conclusi si aprono a richiesta
+        "collapse": {"teaching": 5, "supervision": None}, "cols": {}, "metrics": "m-card", "roles": "rule",
     },
     "3-denso": {
         "name": {"en": "Dense", "it": "Denso"},
@@ -116,7 +137,7 @@ def metrics_html(style):
         # deve poter parsare solo cifre
         num = '<span data-count="%s"%s>%s%s</span>' % (
             a(m["v"]), (' data-suffix="%s"' % a(m["suf"])) if m.get("suf") else "",
-            m["v"], m.get("suf", ""))
+            sep(m["v"], "/"), m.get("suf", ""))
         note = (" " + bi("span", m["note"], "mv-note")) if m.get("note") else ""
         return '<span class="mv">%s%s</span>' % (num, note)
 
@@ -141,7 +162,8 @@ def metrics_html(style):
 
     w('<div class="%s">' % style)
     for m in ms:
-        w('<div class="mi">%s%s%s</div>' % (val(m), bi("span", m["l"], "ml"), bi("span", m["s"], "ms")))
+        w('<div class="mi">%s%s%s</div>' % (
+            val(m), bi("span", m["l"], "ml"), bi("span", ogni(uniti, m["s"]), "ms")))
     w('</div>')
     return o.getvalue()
 
@@ -193,14 +215,14 @@ def section(w, key, lay):
         w('</div>')
 
     elif key == "publications":
-        for kind, title, credit, url in D.PUBLICATIONS:
+        for kind, title, authors, venue, url in D.PUBLICATIONS:
             w('<div class="row reveal"><div class="row-main">')
-            # il tipo sta sempre su una riga propria, sopra il titolo
-            w('<div class="taglead">%s</div>'
-              % bi("span", D.UI["tag_j" if kind == "j" else "tag_c"], "tag " + kind))
+            # sede e anno stanno sempre su una riga propria, sopra il titolo
+            w('<div class="taglead"><span class="tag %s">%s</span></div>' % (kind, venue))
             w('<div class="titleline">')
             w('<a class="rt" href="%s" target="_blank" rel="noopener">%s</a>' % (url, title))
-            w('</div><div class="rm">%s</div>' % credit)
+            # l'iniziale non si stacca dal cognome a fine riga
+            w('</div><div class="rm">%s</div>' % authors.replace(". ", ".&nbsp;"))
             w('</div></div>')
         w('<p class="more reveal"><a href="%s" target="_blank" rel="noopener" '
           'data-en="%s &rarr;" data-it="%s &rarr;">%s &rarr;</a></p>' % (
@@ -418,7 +440,7 @@ def render_layout(key, lay):
     w('<div class="hero-img reveal"><img src="%s" alt="%s" width="172" height="172">'
       '</div>' % (_photo, D.PROFILE["name"]))
     w('<div class="hero-txt">')
-    w(bi("div", D.PROFILE["affiliation"], "eyebrow reveal"))
+    w(bi("div", ogni(lambda t: sep(t, "|"), D.PROFILE["affiliation"]), "eyebrow reveal"))
     w('<h1 class="reveal">%s</h1>' % D.PROFILE["name"])
     w(bi("p", D.PROFILE["role"], "role reveal"))
     if D.PROFILE["tagline"]:

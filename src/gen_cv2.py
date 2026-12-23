@@ -43,6 +43,39 @@ def tex(s):
     return s
 
 
+VOCALI = "aeiouàèéìòù"
+# Come puo cominciare una sillaba italiana: consonante semplice, muta + liquida, digrammi,
+# s impura. Il gruppo di consonanti tra due vocali si divide lasciando a destra il piu
+# lungo di questi: con-trol-lato, si-stemi, tec-niche.
+ATTACCO = re.compile(r"s?(?:[bcdfgptv][lr]|ch[lr]?|gh[lr]?)|gn|gl|sc|s[bcdfgmnpqtv]|qu|[bcdfglmnpqrstvz]")
+
+
+def sillaba(s):
+    r"""Segna con \- dove le parole italiane possono andare a capo.
+
+    Fatto qui e non con babel perche i trattini italiani stanno in un pacchetto in piu
+    (texlive-lang-italian), e senza quello LaTeX userebbe in silenzio le regole inglesi.
+    Almeno due lettere prima del trattino e tre dopo. Le parole straniere restano intere:
+    si riconoscono dalla consonante finale e da lettere o gruppi che l'italiano non ha.
+    Va data la stringa gia passata da tex(), mai un indirizzo.
+    """
+    def parola(m):
+        w = m.group(0)
+        b = w.lower()
+        if (b[-1] not in VOCALI or re.search(r"[jkwxy]|ct|th|ph|sh|pt|ck", b)
+                or re.search(r"[A-Z]", w[1:])):
+            return w
+        punti = []
+        for c in re.finditer(r"(?<=[%s])[^%s]+(?=[%s])" % (VOCALI, VOCALI, VOCALI), b):
+            g = c.group(0)
+            punti.append(c.start() + next((i for i in range(len(g)) if ATTACCO.fullmatch(g[i:])), 0))
+        for p in reversed(punti):
+            if p >= 2 and len(w) - p >= 3:
+                w = w[:p] + r"\-" + w[p:]
+        return w
+    return re.sub(r"(?<![\\\w])[A-Za-zÀ-ÿ]{5,}(?!\w)", parola, s)
+
+
 def L(d, lang):
     return d[lang] if isinstance(d, dict) else d
 
@@ -79,6 +112,7 @@ SECTIONS = [
     ("journalpublications",       {"en": "Journal Publications", "it": "Pubblicazioni su rivista"}),
     ("conferencepublications",    {"en": "Conference and Workshop Publications",
                                    "it": "Pubblicazioni a conferenze e workshop"}),
+    ("preprints",                 {"en": "Preprints", "it": "Preprint"}),                   # solo CV
     ("awards_and_prizes",         {"en": "Awards and Achievements", "it": "Riconoscimenti"}),
     ("projects",                  {"en": "Projects", "it": "Progetti"}),
     ("tutoring",                  {"en": "Teaching Activities", "it": "Attività didattiche"}),
@@ -159,7 +193,7 @@ def header(lang):
         r"\ic{%s}{2.0em}{%s}{%s}" % (step(2), _ICON[ic], url.replace("&", r"\&"))
         for _lab, url, ic in D.PROFILE["links"])
     return r"""
-\vspace*{9mm}   %% il titolo scende un poco dal margine
+\vspace*{5mm}   %% il titolo scende un poco dal margine; con 9mm la prima pagina inglese trabocca
 \begingroup\raggedright
   {\fontsize{%(ls)s}{1em}\headerfont\mdseries\color{graytext}%(first)s\;}%%
   {\fontsize{%(ls)s}{1em}\headerfont\bfseries\color{awesome}%(last)s}%%
@@ -167,15 +201,17 @@ def header(lang):
 \endgroup
 \par\vspace{3.0mm}{\color{awesome}\hrule height 1.1pt}\vspace{3.2mm}
 
-\noindent\begin{minipage}[c]{0.70\textwidth}\raggedright
+\noindent\begin{minipage}[c]{0.64\textwidth}\raggedright
   \href{mailto:%(mail)s}{{\fontsize{%(is)s}{1em}\selectfont\textcolor{awesome}{\faEnvelopeO}}%%
     \hspace{0.40em}\raisebox{0.10em}{\fontsize{%(ms)s}{1em}\bodyfont\color{darktext}%(mail)s}}%%
   \hspace{1.0em}%%
   \href{https://%(site)s}{{\fontsize{%(is)s}{1em}\selectfont\textcolor{awesome}{\faGlobe}}%%
     \hspace{0.40em}\raisebox{0.10em}{\fontsize{%(ms)s}{1em}\bodyfont\color{darktext}%(site)s}}
 \end{minipage}\hfill
-\begin{minipage}[c]{0.28\textwidth}\raggedleft
-  %(marks)s
+%%%% cinque scatole da 32pt non stavano in 0.28 della riga e l'ultimo marchio sporgeva dal
+%%%% margine. Lo spazio negativo toglie il bianco a destra del glifo dentro la sua scatola.
+\begin{minipage}[c]{0.34\textwidth}\raggedleft
+  %(marks)s\hspace*{-9pt}
 \end{minipage}
 
 %%%% numero di pagina in basso a destra: corrente su totale.
@@ -246,18 +282,73 @@ PREAMBLE = r"""
 % --- titolo di sezione con annotazione a destra, sopra il filetto ---
 % Il filetto passa sotto entrambi, a tutta larghezza: cosi il numero appartiene
 % visibilmente alla sezione che introduce e non alla riga di testo che segue.
-% \needspace impedisce che un titolo resti da solo in fondo alla pagina.
+% \Needspace impedisce che un titolo resti da solo in fondo alla pagina: nove righe sono
+% il titolo piu la prima voce, che non si spezza. Con la maiuscola: \needspace aggiunge
+% uno spazio elastico prima del titolo, e TeX preferiva spezzare li anche quando la
+% sezione ci stava. Restavano mezze vuote le pagine prima di Progetti e di Competizioni.
+% \vphantom{gp}: la profondita del titolo e sempre quella di una lettera che scende. Senza,
+% il filetto saliva di un millimetro sotto i titoli che non ne hanno, come Riconoscimenti.
 \newcommand*{\sectionnotestyle}[1]{{\fontsize{7.5pt}{1em}\bodyfont\color{graytext} #1}}
 \renewcommand{\cvsection}[2][]{%
-  \needspace{5\baselineskip}%
+  \Needspace{9\baselineskip}%
   \vspace{\acvSectionTopSkip}%
   \begingroup
-  \sectionstyle{#2}\hfill\sectionnotestyle{#1}%
+  \sectionstyle{#2\vphantom{gp}}\hfill\sectionnotestyle{#1}%
   \par\vspace{1.1mm}%
   {\color{gray}\hrule height 0.9pt}%
   \endgroup
   \phantomsection
 }
+
+% --- righe di tutte le voci ---
+% \leavevmode prima del colore: altrimenti la minipage [t] si aggancia al cambio di colore
+% invece che alla prima riga, e titolo e data cadono sfalsati.
+\newcommand*{\rigavoce}[2]{{\fontsize{9pt}{12.4pt}\bodyfont\leavevmode#1\strut#2\strut\par}}
+\newcommand*{\rigatitolo}[1]{\rigavoce{\bfseries\color{darktext}}{#1}}
+\newcommand*{\rigatesto}[1]{\rigavoce{\color{text}}{#1}}
+\newcommand*{\rigagrigia}[1]{\rigavoce{\color{graytext}}{#1}}
+\newcommand*{\rigaanno}[1]{\rigavoce{\bfseries\color{awesome}}{#1}}
+% Il punto fra due dati e uno spazio elastico riempito: se la riga va a capo li, sparisce.
+% \kern0pt: \textbf toglierebbe uno spazio lasciato per ultimo, e con lui il punto.
+\newcommand*{\puntino}{{\setbox2=\hbox{\enspace\textperiodcentered\enspace}%
+  \cleaders\copy2\hskip\wd2\kern0pt}}
+
+% --- voci con la data a destra: le scrive sezione_tex() ---
+% Due colonne separate: nessuna riga di testo passa sotto la data. #1 anni, #2 testo
+\newcommand{\vocedata}[2]{%
+  \noindent
+  \begin{minipage}[t]{\dimexpr\linewidth-2.6cm\relax}\raggedright #2\end{minipage}\hfill
+  \begin{minipage}[t]{2.4cm}\raggedleft
+    \rigavoce{\slshape\color{graytext}}{\mbox{#1}}\end{minipage}\par}
+% Titoletto di un gruppo di voci, con un filetto e il numero di voci in fondo.
+% \Needspace: non resta da solo a fine pagina.
+\newcommand{\titologruppo}[2]{%
+  \Needspace{5\baselineskip}%
+  \noindent{\fontsize{9pt}{12.4pt}\bodyfont\leavevmode\bfseries\color{awesome}\strut#1\enspace
+    \color{lighttext}\leaders\hrule height 2.9pt depth -2.5pt\hfill\kern0pt\enspace
+    {\fontsize{7.5pt}{9pt}\bodyfont\mdseries\color{graytext}#2}\par}%
+  \nopagebreak\vspace{1.2mm}}
+
+% --- pubblicazioni: anno a sinistra, filo continuo, un punto per articolo ---
+% Le scrive pubblicazioni_tex().
+\RequirePackage{refcount}
+% L'anno si scrive una volta; di nuovo solo se il gruppo continua in un'altra pagina.
+% #1 etichetta di questa voce, #2 della precedente, #3 anno
+\newcommand*{\annocontinua}[3]{%
+  \ifnum\getpagerefnumber{#1}=\getpagerefnumber{#2}\relax\rigagrigia{~}\else\rigaanno{#3}\fi}
+% #1 anno, #2 testo, #3 di quanto il filo prosegue sotto la voce, #4 etichetta
+\newsavebox{\boxvoce}\newsavebox{\boxfilo}
+\newcommand{\vocefilo}[4]{%
+  \noindent
+  \sbox{\boxvoce}{\begin{minipage}[t]{\dimexpr\linewidth-1.6cm\relax}\raggedright #2\end{minipage}}%
+  \sbox{\boxfilo}{\color{awesome!45!pagebg}\vrule width 0.6pt height\ht\boxvoce
+    depth\dimexpr\dp\boxvoce+#3\relax}%
+  \dp\boxfilo=\dp\boxvoce\relax
+  \begin{minipage}[t]{1.0cm}\raggedleft #1\end{minipage}%
+  \hspace{0.3cm}\usebox{\boxfilo}\kern-0.3pt
+  \hbox to 0pt{\hss\raisebox{-1.9pt}[0pt][0pt]{%
+    \fontsize{14pt}{14pt}\bodyfont\textcolor{awesome}{\textbullet}}\hss}%
+  \hfill\usebox{\boxvoce}\label{#4}\par}
 
 % --- righe della sintesi ---
 % Prima erano \cventry{\empty}{...} con un \vspace{-7mm} di compensazione: la prima riga
@@ -302,46 +393,133 @@ def overview(lang):
            hrs=D.TEACHING_HOURS, nm=len(D.SUPERVISION), nd=len(D.PHD_SUPERVISION)))
 
 
+# ---------------------------------------------------------------- voci con la data a destra
+
+# Spazio fra il titolo di sezione e la prima voce, e in fondo alla sezione: gli stessi in
+# tutto il CV. Poi quello fra un gruppo e l'altro.
+SEZ_SOPRA, SEZ_SOTTO, GRUPPO_FRA = "5.18mm", "0.88mm", "3.6mm"
+
+# Come si dividono i corsi: tipi di data.py e titoletto del gruppo.
+CORSI = [(("bsc", "msc", "phd"), {"en": "University courses", "it": "Corsi universitari"}),
+         (("techcamp",), {"en": "Summer school", "it": "Summer school"}),
+         (("corporate",), {"en": "Corporate courses", "it": "Corsi aziendali"})]
+LIVELLO = {"bsc": {"en": "BSc", "it": "triennale"}, "msc": {"en": "MSc", "it": "magistrale"},
+           "phd": {"en": "PhD", "it": "dottorato"}}
+
+
+def _link(url, testo):
+    """Un collegamento in rame che non si spezza a fine riga."""
+    for ch in "%&#_":
+        url = url.replace(ch, "\\" + ch)
+    return r"\mbox{\href{%s}{\textcolor{awesome}{%s}}}" % (url, testo.replace("_", r"\_"))
+
+
+def _rimando(url):
+    """Il collegamento con un testo che si legge anche su carta. Di un indirizzo lungo si
+    scrive solo il sito, cosi la riga non va a capo; il clic porta comunque alla pagina."""
+    if "doi.org/" in url:
+        return _link(url, "DOI: " + url.split("doi.org/")[1])
+    if "arxiv.org/abs/" in url:
+        return _link(url, "arXiv:" + url.split("/abs/")[1])
+    testo = re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
+    return _link(url, testo if len(testo) <= 40 else testo.split("/")[0])
+
+
+def _lega(titolo):
+    """L'ultima parola corta resta con la precedente: "Farming 4.0" non si divide."""
+    return re.sub(r" (\S{1,4})$", r"~\1", titolo.strip())
+
+
+def _anni(data, lang):
+    """Solo gli anni: "February 2026 - In progress" diventa "2026 -- present"."""
+    a = [re.search(r"\d{4}", x) for x in re.split(r"\s+-{1,3}\s+", data.strip())]
+    a = [m.group(0) if m else {"en": "present", "it": "in corso"}[lang] for m in a]
+    return a[0] if a[0] == a[-1] else "%s -- %s" % (a[0], a[-1])
+
+
+def sezione_tex(titolo, gruppi, fra="3.0mm"):
+    """Una sezione di voci con il testo a sinistra e gli anni a destra.
+
+    gruppi e una lista di (titoletto o "", nota a destra del titoletto, voci); una voce e
+    (anni, titolo, righe), e ogni riga e la lista dei dati da separare con un punto."""
+    o = [titolo,
+         r"\begingroup\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\hyphenpenalty=10000",
+         r"\par\nopagebreak\vspace{%s}" % SEZ_SOPRA]
+    for i, (gruppo, nota, voci) in enumerate(gruppi):
+        if i:
+            o.append(r"\vspace{%s}" % GRUPPO_FRA)
+        if gruppo:
+            o.append(r"\titologruppo{%s}{%s}" % (gruppo, nota))
+        for j, (anni, tit, righe) in enumerate(voci):
+            if j:
+                o.append(r"\vspace{%s}" % fra)
+            o += [r"\vocedata{%s}{%%" % anni, r"  \rigatitolo{%s}" % _lega(tit)]
+            o += [r"  \rigagrigia{%s}" % r"\puntino{}".join(r) for r in righe if r]
+            o[-1] += "}"
+    return "\n".join(o + [r"\vspace{%s}\endgroup" % SEZ_SOTTO, ""])
+
+
+def voci_tex(t, nome, lang):
+    """Progetti, riconoscimenti e competizioni, dai loro .tex al formato di sezione_tex.
+
+    I mesi e i luoghi restano nei .tex ma non si stampano."""
+    t = "\n".join(r for r in t.split("\n") if not r.lstrip().startswith("%"))
+    voci = []
+    for blk in t.split(r"\cventry")[1:]:
+        sotto, titolo, _luogo, data, corpo = _fields(blk, 5)
+        dati = []
+        for it in corpo.split(r"\item")[1:]:
+            it = _fields(it, 1)[0].strip()
+            url = re.search(r"\\url\{([^}]*)\}", it)
+            it = re.sub(r"^(Framework|Ambito):\s*", "", it)
+            # etichetta corta: con quella lunga il titolo della tesi non sta su una riga
+            it = re.sub(r"^PhD Thesis:", "Thesis:", re.sub(r"^Tesi di dottorato:", "Tesi:", it))
+            dati.append(_rimando(url.group(1)) if url else it)
+        if nome == "projects":                          # il ruolo da solo, poi tutto il resto
+            righe = [dati[:1], dati[1:]]
+        elif nome == "awards_and_prizes":
+            righe = [[x] for x in dati]
+        else:
+            righe = [dati]
+        voci.append((_anni(data, lang), titolo, [[sotto]] + righe))
+    return sezione_tex(re.search(r"\\cvsection(\[[^\]]*\])?\{[^{}]*\}", t).group(0),
+                       [("", "", voci)])
+
+
 # ---------------------------------------------------------------- sezioni rigenerate
 
 CITY = {"en": "Milan, Italy", "it": "Milano, Italia"}
 
 
 def tutoring_tex(lang):
-    """Didattica generata da data.py: 14 voci, ciascuna con le proprie ore.
+    """Didattica generata da data.py, divisa per tipo di corso.
 
-    Tre righe per voce: ente, ruolo con edizioni e docente, ore. Le ore erano in coda
-    alla riga del ruolo, dove sparivano fra due punti medi; su una riga propria con la
-    loro etichetta si leggono, e sono il dato che il conteggio complessivo somma."""
-    hours_lab = {"en": "Total teaching hours", "it": "Totale ore di didattica"}[lang]
-    o = [r"\cvsection{%s}" % tex(L(SECT["tutoring"], lang)), r"\begin{cventries}", ""]
-    for t in D.TEACHING:
-        kind = tex(L(D.VOC[t["kind"]], lang))
-        # la barra separava due nomi di ente: fra due nomi ci va una virgola
-        org = tex(t["org"].replace("&amp;", "&")).replace(" | ", ", ")
-        role = tex(L(D.VOC[t["role"]], lang))
-        ed = t["editions"]
-        edw = tex(L(D.VOC["editions" if ed > 1 else "edition"], lang))
-        det = "%s, %d %s" % (role, ed, edw)
-        if t.get("prof"):
-            prof = {"en": "Professor", "it": "Docente"}[lang]
-            det += r" \enskip\textbar\enskip %s: %s" % (prof, tex(t["prof"]))
-        per = tex(D.period_of_teaching(t, lang) if hasattr(D, "period_of_teaching")
-                  else _period(t, lang))
-        o += [r"    \vspace{2mm}", r"    \cventry",
-              "        {%s}" % kind,
-              "        {%s}" % tex(t["course"]),
-              "        {%s}" % CITY[lang],
-              "        {%s}" % per,
-              "        {",
-              r"        \begin{cvitems}",
-              "            \\item {%s}" % org,
-              "            \\item {%s}" % det,
-              "            \\item {%s: %dh}" % (hours_lab, t["hours"]),
-              r"        \end{cvitems}",
-              "        }", ""]
-    o += [r"\end{cventries}", ""]
-    return "\n".join(o)
+    Due righe sotto il titolo: ente, ruolo ed edizioni; poi docente e ore, che sono il
+    dato che il conteggio complessivo somma."""
+    prof, ore = {"en": ("Professor", "teaching hours"),
+                 "it": ("Docente", "ore di didattica")}[lang]
+    corso, corsi = {"en": ("course", "courses"), "it": ("corso", "corsi")}[lang]
+    gruppi = []
+    for tipi, titolo in CORSI:
+        voci = []
+        for t in D.TEACHING:
+            if t["kind"] not in tipi:
+                continue
+            # la barra separava due nomi di ente: fra due nomi ci va una virgola
+            dove = [tex(t["org"].replace("&amp;", "&")).replace(" | ", ", ")]
+            if t["kind"] in LIVELLO:                    # gli altri lo dicono gia nel titoletto
+                dove.append(LIVELLO[t["kind"]][lang])
+            ed = t["editions"]
+            dove.append("%s, %d %s" % (tex(L(D.VOC[t["role"]], lang)), ed,
+                                       tex(L(D.VOC["editions" if ed > 1 else "edition"], lang)).lower()))
+            con = ["%s: %s" % (prof, tex(t["prof"]))] if t.get("prof") else []
+            voci.append((_anni(tex(_period(t, lang)), lang), tex(t["course"]),
+                         [dove, con + ["%d %s" % (t["hours"], ore)]]))
+        if voci:
+            gruppi.append((titolo[lang], "%d %s" % (len(voci), corso if len(voci) == 1 else corsi), voci))
+    if sum(len(g[2]) for g in gruppi) != len(D.TEACHING):
+        raise ValueError("un corso ha un tipo che non sta in nessun gruppo di CORSI")
+    return sezione_tex(r"\cvsection{%s}" % tex(L(SECT["tutoring"], lang)), gruppi)
 
 
 def _period(t, lang):
@@ -366,32 +544,24 @@ def about_tex(lang):
     def links(s):
         parts, out = re.split(r"<a\s+href='([^']+)'[^>]*>(.*?)</a>", s), []
         for i in range(0, len(parts), 3):
-            out.append(tex(parts[i]))
+            out.append(sillaba(tex(parts[i])) if lang != "en" else tex(parts[i]))
             if i + 2 < len(parts):
                 out.append(r"\href{%s}{%s}" % (parts[i + 1], tex(parts[i + 2])))
         return "".join(out)
 
     paras = [links(p) for p in D.PROFILE["bio"][lang]]
 
-    o = [r"\vspace{2.5mm}",
-         r"\begingroup\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}"]
+    o = [r"\begingroup\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}"]
     if lang != "en":
-        # \emergencystretch: senza, due righe sbordavano di 6.7 e 19.2 punti nel margine.
-        # Concede stiramento supplementare solo alle righe che non si sistemano
-        # altrimenti, invece di allentare tutto il paragrafo come farebbe \sloppy.
-        o.append(r"\hyphenpenalty=10000 \exhyphenpenalty=10000 \emergencystretch=3em")
-    for n, p in enumerate(paras):
-        # \looseness=-1 sull'ultimo paragrafo: chiede a TeX di rispezzarlo in una riga
-        # in meno. Senza, l'ultima riga italiana conteneva la sola parola "climatica.".
-        # Togliere una parola dal testo non bastava: ne servivano una dozzina di
-        # caratteri, e questo risolve senza toccare il contenuto.
-        # \looseness da solo non basta: TeX lo onora solo se trova una spezzatura
-        # ammissibile entro \tolerance, e senza sillabazione non la trova. Alzando la
-        # tolleranza e lo stiramento d'emergenza solo per questo paragrafo, ci riesce.
-        loose = (r"\tolerance=9999\emergencystretch=6em\looseness=-1"
-                 if n == len(paras) - 1 else "")
-        o.append(r"  {\fontsize{9pt}{1.5em}\bodyfont\color{darktext}%s%s\par}\vspace{2.1mm}"
-                 % (p, loose))
+        # \language=255: nessuna regola automatica, che sarebbe inglese. Si va a capo solo
+        # nei punti segnati da sillaba().
+        # \exhyphenpenalty: AI-SPRINT non si spezza sul suo trattino.
+        # \frenchspacing: in italiano dopo il punto lo spazio e uno solo.
+        # \emergencystretch concede stiramento supplementare solo alle righe che non si
+        # sistemano altrimenti, invece di allentare tutto il paragrafo come farebbe \sloppy.
+        o.append(r"\language=255 \exhyphenpenalty=10000 \frenchspacing \emergencystretch=1em")
+    for p in paras:
+        o.append(r"  {\fontsize{9pt}{1.5em}\bodyfont\color{darktext}%s\par}\vspace{2.1mm}" % p)
     o += [r"\endgroup", ""]
     return "\n".join(o)
 
@@ -432,30 +602,21 @@ def research_tex(lang):
 
 
 def supervision_tex(lang):
-    """Supervisioni generate da data.py: dottorati prima, poi magistrali."""
-    o = [r"\cvsection{%s}" % tex(L(SECT["supervision"], lang)), r"\begin{cventries}", ""]
-    lab = {"en": {"phd": "PhD thesis", "msc": "MSc thesis"},
-           "it": {"phd": "Tesi di dottorato", "msc": "Tesi magistrale"}}[lang]
-    co = {"en": "Co-advisor", "it": "Co-relatore"}[lang]
-    rows = ([("phd", e) for e in D.PHD_SUPERVISION] + [("msc", e) for e in D.SUPERVISION])
-    for level, e in rows:
-        title, student, period, url, kw = e
-        who = tex(student)
-        if url:
-            who += r" - [\href{%s}{link}]" % url
-        o += [r"    \vspace{2mm}", r"    \cventry",
-              "        {%s}" % who,
-              "        {%s}" % tex(title),
-              "        {%s}" % CITY[lang],
-              "        {%s}" % tex(D.period_of(period, lang)),
-              "        {",
-              r"        \begin{cvitems}",
-              "            \\item {%s \\enskip\\textbar\\enskip %s}" % (lab[level], co),
-              "            \\item {Keywords: %s}" % tex(kw),
-              r"        \end{cvitems}",
-              "        }", ""]
-    o += [r"\end{cventries}", ""]
-    return "\n".join(o)
+    """Supervisioni generate da data.py: dottorati prima, poi magistrali.
+
+    Tipo di tesi e ruolo stanno nel titoletto del gruppo: ripetuti su ogni voce erano
+    la stessa riga scritta ventisette volte."""
+    lab = {"en": ("PhD theses, co-advisor", "MSc theses, co-advisor"),
+           "it": ("Tesi di dottorato, co-relatore", "Tesi magistrali, co-relatore")}[lang]
+    una, tante = {"en": ("thesis", "theses"), "it": ("tesi", "tesi")}[lang]
+    gruppi = []
+    for titolo, tesi in zip(lab, (D.PHD_SUPERVISION, D.SUPERVISION)):
+        voci = [(_anni(tex(D.period_of(period, lang)), lang), tex(title),
+                 [[tex(student)] + ([_link(url, "link")] if url else []) + [tex(kw)]])
+                for title, student, period, url, kw in tesi]
+        if voci:
+            gruppi.append((titolo, "%d %s" % (len(voci), una if len(voci) == 1 else tante), voci))
+    return sezione_tex(r"\cvsection{%s}" % tex(L(SECT["supervision"], lang)), gruppi, "2.4mm")
 
 
 
@@ -649,16 +810,24 @@ OVER_TITLE = {"en": "Overview", "it": "Sintesi"}
 ABOUT_TITLE = {"en": "About", "it": "Chi sono"}
 
 
-def _plain_title(t, colour="darktext"):
-    """Titolo di sezione, colore scelto.
+# Prima pagina: spazio sotto i quattro titoli, uguale per tutti, e larghezza delle due
+# colonne. Quello che resta fra P1_LEFT e P1_RIGHT e lo spazio bianco in mezzo. Sotto
+# 0.355 la riga "Corsi universitari o aziendali / Ore di didattica" non sta piu intera.
+P1_GAP = "3.8mm"
+P1_LEFT, P1_RIGHT = 0.585, 0.355
+
+
+def _plain_title(t):
+    """Titolo di sezione della prima pagina, in rame come nel resto del CV.
 
     Lo \\strut serve: una minipage [t] si aggancia all'altezza della prima riga, e
     quell'altezza dipende dalle lettere. "Education" ha d e t che salgono, "Experience"
     no, quindi i due filetti cadevano sfalsati di 3 punti. Lo strut impone a entrambe
     la stessa altezza di riga, indipendente da cosa c'e scritto.
     """
-    return (r"{\fontsize{16pt}{1em}\bodyfont\bfseries\color{%s}\strut %s}"
-            r"\par\vspace{1.1mm}{\color{gray}\hrule height 0.9pt}" % (colour, tex(t)))
+    return (r"{\fontsize{16pt}{1em}\bodyfont\bfseries\color{awesome}\strut %s}"
+            r"\par\vspace{1.1mm}{\color{gray}\hrule height 0.9pt}\vspace{%s}\par"
+            % (tex(t), P1_GAP))
 
 # --- tre trattamenti ---------------------------------------------------------
 
@@ -695,30 +864,25 @@ def col_v3(lang):
 
 def page1_block(lang):
     """Titolo, poi About | Sintesi, poi Formazione | Esperienza."""
-    W = 0.600
     return "\n".join([
-        r"\begingroup\renewcommand{\needspace}[1]{}",
+        r"\begingroup",
         r"\vspace{\acvSectionTopSkip}",
-        r"\noindent\begin{minipage}[t]{%.3f\textwidth}" % W,
-        _plain_title(ABOUT_TITLE[lang], "awesome"),
-        r"\vspace{2mm}\par",
+        r"\noindent\begin{minipage}[t]{%.3f\textwidth}" % P1_LEFT,
+        _plain_title(ABOUT_TITLE[lang]),
         about_body(lang),
         r"\end{minipage}\hfill",
-        r"\begin{minipage}[t]{%.3f\textwidth}" % (0.955 - W),
+        r"\begin{minipage}[t]{%.3f\textwidth}" % P1_RIGHT,
         _plain_title(OVER_TITLE[lang]),
-        r"\vspace{2mm}\par",
         col_v3(lang),
         r"\end{minipage}",
         r"\par\vspace{2.5mm}",
         r"\vspace{\acvSectionTopSkip}",
-        r"\noindent\begin{minipage}[t]{%.3f\textwidth}" % W,
-        _plain_title(EDU2_TITLE[lang], "awesome"),
-        r"\vspace{2mm}\par",
+        r"\noindent\begin{minipage}[t]{%.3f\textwidth}" % P1_LEFT,
+        _plain_title(EDU2_TITLE[lang]),
         education_col(lang),
         r"\end{minipage}\hfill",
-        r"\begin{minipage}[t]{%.3f\textwidth}" % (0.955 - W),
+        r"\begin{minipage}[t]{%.3f\textwidth}" % P1_RIGHT,
         _plain_title(EXP_TITLE[lang]),
-        r"\vspace{2mm}\par",
         experience_col(lang),
         r"\end{minipage}",
         r"\endgroup",
@@ -784,6 +948,70 @@ AWARD_EXTRA = {
 def patch_awards(txt, lang):
     """La lode manca fra i riconoscimenti: c'e solo il premio Fibonacci."""
     return txt.replace(r"\end{cventries}", AWARD_EXTRA[lang] + r"\end{cventries}", 1)
+
+
+# ---------------------------------------------------------------- pubblicazioni
+
+PUBBLICAZIONI = ("journalpublications", "conferencepublications", "preprints")
+
+# Spazio fra una pubblicazione e l'altra
+PUB_FRA = "3.4mm"
+
+
+def _voce_pub(blk):
+    """Da un \\cventry gia tradotto ai dati della pubblicazione.
+
+    Luogo, mese ed editore restano nei .tex ma non si stampano. Una riga che non si sa
+    leggere ferma tutto: meglio di un dato che sparisce dal CV senza avvisare."""
+    sede, titolo, _luogo, data, corpo = _fields(blk, 5)
+    v = {"titolo": _lega(titolo),
+         "sede": re.sub(r"\(([A-Za-z0-9]+) (\d{4})\)", r"(\1~\2)", sede),
+         "anno": re.search(r"\d{4}", data).group(0), "autori": "", "stato": "", "link": []}
+    for it in corpo.split(r"\item")[1:]:
+        it = _fields(it, 1)[0]
+        m = re.match(r"(Authors|Autori|Status|Stato|Publisher|Editore|DOI|Preprint|Proceedings):"
+                     r"\s*(.*)", it, re.S)
+        lab, val = m.groups() if m else ("Authors", it)          # alcune voci non hanno "Authors:"
+        url = re.search(r"\\url\{([^}]*)\}", val)
+        if url:
+            v["link"].append(url.group(1))
+        elif lab in ("Authors", "Autori") and not v["autori"]:
+            val = re.sub(r"\s*\\\\\s*", " ", val)                # a capo forzati per la vecchia colonna
+            v["autori"] = re.sub(r"(?<=\b[A-Z]\.) ", "~", val)   # le iniziali restano col cognome
+        elif lab in ("Status", "Stato"):
+            v["stato"] = val[0].upper() + val[1:]
+        elif lab not in ("Publisher", "Editore"):
+            raise ValueError("pubblicazione \"%s\": riga non riconosciuta: %s" % (titolo, it))
+    return v
+
+
+def pubblicazioni_tex(t, nome):
+    """Riscrive un elenco di pubblicazioni: titolo, autori, poi sede, stato e link.
+
+    L'anno sta a sinistra di un filo che unisce tutta la sezione, una volta per gruppo."""
+    t = "\n".join(r for r in t.split("\n") if not r.lstrip().startswith("%"))
+    voci = [_voce_pub(b) for b in t.split(r"\cventry")[1:]]
+    o = [re.search(r"\\cvsection(\[[^\]]*\])?\{[^{}]*\}", t).group(0),
+         r"\begingroup\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\hyphenpenalty=10000",
+         r"\par\nopagebreak\vspace{%s}" % SEZ_SOPRA]
+    for i, v in enumerate(voci):
+        ultima = i == len(voci) - 1
+        eti = "%s:%d" % (nome, i)
+        anno = r"\rigaanno{%s}" % v["anno"]
+        if i and voci[i - 1]["anno"] == v["anno"]:
+            anno = r"\annocontinua{%s}{%s:%d}{%s}" % (eti, nome, i - 1, v["anno"])
+        dati = [v["sede"]] if v["sede"] else []                  # nei preprint non c'e
+        if v["stato"]:
+            dati.append(r"\mbox{\slshape %s}" % v["stato"])
+        dati += [_rimando(u) for u in v["link"]]
+        o += [r"\vocefilo{%s}{%%" % anno,
+              r"  \rigatitolo{%s}" % v["titolo"],
+              r"  \rigatesto{%s}" % v["autori"],
+              r"  \rigagrigia{%s}}{%s}{%s}" % (r"\puntino{}".join(dati),
+                                               "0pt" if ultima else PUB_FRA + "+0.6mm", eti)]
+        if not ultima:
+            o.append(r"\vspace{%s}" % PUB_FRA)
+    return "\n".join(o + [r"\vspace{%s}\endgroup" % SEZ_SOTTO, ""])
 
 
 # ---------------------------------------------------------------- costruzione
@@ -941,6 +1169,14 @@ def build(lang, base, preview=True):
             "Joint Research Platform (JRP) between Politecnico di Milano and EssilorLuxottica",
             "Joint Research Platform (JRP) tra Politecnico di Milano e EssilorLuxottica"))
 
+    # --- il proprio nome in grassetto fra gli autori, come sul sito ---
+    # Qui e non nei .tex: una pubblicazione nuova lo prende da sola.
+    for fname in PUBBLICAZIONI:
+        fp = os.path.join(d, "resume", fname + ".tex")
+        body = open(fp, encoding="utf-8").read()
+        open(fp, "w", encoding="utf-8").write(
+            body.replace("E. Lomurno", r"\textbf{E. Lomurno}"))
+
     for fname, title in SECTIONS:
         fp = os.path.join(d, "resume", fname + ".tex")
         if not os.path.exists(fp):
@@ -956,6 +1192,10 @@ def build(lang, base, preview=True):
         if n:
             s = re.sub(r"\\cvsection\{([^{}]*)\}",
                        lambda m: r"\cvsection[%s]{%s}" % (n, m.group(1)), s, count=1)
+        if fname in PUBBLICAZIONI:
+            s = pubblicazioni_tex(s, fname)
+        elif r"\cventry" in s:                          # didattica e supervisioni sono gia pronte
+            s = voci_tex(s, fname, lang)
         open(fp, "w", encoding="utf-8").write(s)
 
     return d

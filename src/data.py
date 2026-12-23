@@ -51,8 +51,6 @@ UI = {
     "email_btn":  {"en": "\u2709 Email me",          "it": "\u2709 Scrivimi"},
     "cv_btn":     {"en": "Download CV",          "it": "Scarica il CV"},
     "contact_btn": {"en": "Get in touch",        "it": "Scrivimi"},
-    "tag_j":      {"en": "Journal",              "it": "Rivista"},
-    "tag_c":      {"en": "Conference",           "it": "Conferenza"},
     "all_pubs":   {"en": "Full list on Google Scholar",
                    "it": "Elenco completo su Google Scholar"},
     "full_cv":    {"en": "Download the full CV (PDF)",
@@ -109,8 +107,7 @@ PROFILE = {
             "advocating the necessity to develop strategies to address critical phenomena such as "
             "goal misalignment, self-replication, and uncontrolled self-improvement in advanced AI "
             "systems. I believe the purpose of artificial intelligence must be the prosperity and "
-            "wellbeing of humanity, and that among its most urgent tasks is confronting the "
-            "climate crisis.",
+            "wellbeing of humanity.",
         ],
         "it": [
             "Sono un assegnista di ricerca nel gruppo AIRLab del Dipartimento di Elettronica, "
@@ -131,8 +128,7 @@ PROFILE = {
             "necessit&agrave; di sviluppare strategie per affrontare fenomeni critici come il "
             "disallineamento degli obiettivi, l'autoreplicazione e l'automiglioramento incontrollato "
             "nei sistemi avanzati. Ritengo che il fine dell'intelligenza artificiale debba essere la "
-            "prosperit&agrave; e il benessere dell'umanit&agrave;, e che fra i suoi compiti pi&ugrave; "
-            "urgenti ci sia affrontare la crisi climatica.",
+            "prosperit&agrave; e il benessere dell'umanit&agrave;.",
         ],
     },
     # (etichetta, url, chiave icona)
@@ -161,17 +157,17 @@ INTERESTS = [
     {"t": {"en": "Edge-Oriented Neural Architecture Search", "it": "Edge-Oriented Neural Architecture Search"},
      "d": {"en": "NAS techniques for architectures that are Pareto-optimal between accuracy and performance on edge devices.",
            "it": "Tecniche di NAS per lo sviluppo di architetture con ottimalità di Pareto tra accuratezza e performance per dispositivi edge."}},
-    {"t": {"en": "Healthcare and Climate Applications", "it": "Healthcare and Climate Applications"},
-     "d": {"en": "Applications serving human health and the safeguarding of the climate.",
-           "it": "Applicazioni a beneficio della salute dell'essere umano e della salvaguardia del clima."}},
+    {"t": {"en": "Deep Learning for Healthcare", "it": "Deep Learning for Healthcare"},
+     "d": {"en": "Multimodal generative models for 3D CT synthesis from reports and clinical data, with measurable anatomical control, and survival analysis for patient risk.",
+           "it": "Modelli generativi multimodali per la sintesi di TC 3D da referti e dati clinici, con controllo anatomico misurabile, e analisi di sopravvivenza per il rischio dei pazienti."}},
 ]
 
 METRICS = [
     {"v": "12 / 9", "l": {"en": "h-index", "it": "h-index"},
      "s": {"en": "Google Scholar / Scopus", "it": "Google Scholar / Scopus"}},
-    {"v": "340", "suf": "+", "l": {"en": "Citations", "it": "Citazioni"},
+    {"v": "370", "suf": "+", "l": {"en": "Citations", "it": "Citazioni"},
      "s": {"en": "Google Scholar", "it": "Google Scholar"}},
-    {"v": "30 / 16", "l": {"en": "Publications", "it": "Pubblicazioni"},
+    {"v": "33 / 18", "l": {"en": "Publications", "it": "Pubblicazioni"},
      "s": {"en": "Overall / A+ Conferences or Q1 Journals",
            "it": "Totali / Conferenze A+ o riviste Q1"}},
     {"v": "5", "l": {"en": "Research Projects", "it": "Progetti di ricerca"},
@@ -199,7 +195,7 @@ PROJECTS = [
      "info": {"en": "Fondazione Regionale per la Ricerca Biomedica, Regione Lombardia, ID 012024R0055",
               "it": "Fondazione Regionale per la Ricerca Biomedica, Regione Lombardia, ID 012024R0055"},
      "period": {"en": "2026 — <span class='pres'>present</span>", "it": "2026 — <span class='pres'>in corso</span>"},
-     "url": "https://nearlab.polimi.it/neuroengineering-and-medical-robotics/medical/predict/"},
+     "url": "https://frrb.it/progetti_finanziati/predict/"},
     {"acro": "FAIR", "full": "Future Artificial Intelligence Research",
      "role": {"en": "Research Track Lead — Generative AI", "it": "Responsabile di linea — IA generativa"},
      "info": {"en": "PNRR, MUR announcement no. 341, ID PE00000013",
@@ -222,27 +218,35 @@ PROJECTS = [
      "url": "https://doi.org/10.3030/101016112"},
 ]
 
-# elenco e formato ripresi dal sito attuale: autori e sede su una riga sola
+# tipo ("c" conferenza, "j" rivista: decide il colore dell'etichetta), titolo,
+# autori, sede e anno (il testo dell'etichetta), link
 PUBLICATIONS = [
+    # accettati ma senza atti: il link va ad arXiv, da sostituire quando escono
+    ("c", "PolyGen: Fully Synthetic Vision-Language Training via Multi-Generator Ensembles",
+     "L. Brusini, C. Sbrolli, <strong>E. Lomurno</strong>, T. Yamasaki, M. Matteucci", "ICLR 2027",
+     "https://arxiv.org/abs/2602.01370"),
+    ("c", "Inference-Time Refinement Closes the Synthetic-Real Gap in Tabular Diffusion",
+     "<strong>E. Lomurno</strong>, F. Balzarini, F. Benelle, F. P. Panaccione, M. Matteucci", "NeurIPS 2026",
+     "https://arxiv.org/abs/2605.06261"),
+    ("c", "Knowledge-Guided 3D CT Generation: A Conditioning-Centric Taxonomy",
+     "F. P. Panaccione, <strong>E. Lomurno</strong>, M. Matteucci", "IJCAI 2026",
+     "https://doi.org/10.24963/ijcai.2026/886"),
     ("j", "Your Image Generator Is Your New Private Dataset",
-     "N. Resmini, <strong>E. Lomurno</strong>, C. Sbrolli, M. Matteucci | Image and Vision Computing, 2025",
+     "N. Resmini, <strong>E. Lomurno</strong>, C. Sbrolli, M. Matteucci", "Image and Vision Computing 2025",
      "https://doi.org/10.1016/j.imavis.2025.105727"),
     ("j", "Federated Knowledge Recycling: Privacy-Preserving Synthetic Data Sharing",
-     "<strong>E. Lomurno</strong>, M. Matteucci | Pattern Recognition Letters, 2025",
+     "<strong>E. Lomurno</strong>, M. Matteucci", "Pattern Recognition Letters 2025",
      "https://doi.org/10.1016/j.patrec.2025.02.030"),
     ("j", "Synthetic Image Learning: Preserving Performance and Preventing Membership Inference Attacks",
-     "<strong>E. Lomurno</strong>, M. Matteucci | Pattern Recognition Letters, 2025",
+     "<strong>E. Lomurno</strong>, M. Matteucci", "Pattern Recognition Letters 2025",
      "https://doi.org/10.1016/j.patrec.2025.02.003"),
-    ("c", "Bridging the Gap: Enhancing the Utility of Synthetic Data via Post-Processing Techniques",
-     "A. Lampis, <strong>E. Lomurno</strong>, M. Matteucci | BMVC, 2023",
-     "https://papers.bmvc2023.org/0715.pdf"),
-    ("j", "POPNASv3: A Pareto-Optimal Neural Architecture Search Solution for Image and Time Series Classification",
-     "A. Falanti, <strong>E. Lomurno</strong>, D. Ardagna, M. Matteucci | Applied Soft Computing, 2023",
-     "https://doi.org/10.1016/j.asoc.2023.110555"),
 ]
 
 # hours = totale sul corso (somma delle edizioni). None = da confermare.
 TEACHING = [
+    {"course": "Introduction to Machine Learning &amp; Linear Models", "kind": "msc",
+     "org": "Albert School", "role": "teacher", "editions": 1, "prof": "",
+     "from": "2026", "ongoing": True, "hours": 18},
     {"course": "Intelligenza Artificiale", "kind": "bsc", "org": "Politecnico di Milano",
      "role": "ta", "editions": 1, "prof": "A. Bonarini", "from": "2026", "ongoing": True, "hours": 6},
     {"course": "Advanced Deep Learning", "kind": "msc", "org": "Politecnico di Milano",
@@ -421,9 +425,7 @@ EDUCATION = [
      # i canali che gestisce: nome del profilo, non l'indirizzo per esteso, che su
      # carta occuperebbe due righe e nessuno digiterebbe
      "channels": [("linkedin", "airlab-polimi",
-                   "https://www.linkedin.com/company/airlab-polimi/"),
-                  ("instagram", "airlab_polimi",
-                   "https://www.instagram.com/airlab_polimi/")],
+                   "https://www.linkedin.com/company/airlab-polimi/")],
      "inst": "AIRLab, DEIB, Politecnico di Milano",
      "period": {"en": "2024 \u2014 <span class='pres'>present</span>",
                 "it": "2024 \u2014 <span class='pres'>in corso</span>"}},

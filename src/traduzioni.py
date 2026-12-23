@@ -83,8 +83,11 @@ TR = [
     ("editions", "edizioni"),
     ("Gold medal:", "Medaglia d'oro:"),
     ("Bronze medal:", "Medaglia di bronzo:"),
-    ("position on", "posizione su"),
-    ("leaderboard", "classifica"),
+    # la frase intera, non parola per parola: usciva "3/98 posizione su Kaggle classifica"
+    ("position on Mostly AI leaderboard", "nella classifica Mostly AI"),
+    ("position on Genhack leaderboard", "nella classifica Genhack"),
+    ("position on Kaggle leaderboard", "nella classifica Kaggle"),
+    ("MUR Announcement No. 341 of 15/03/2022 ID:", "Avviso MUR n. 341 del 15/03/2022, ID:"),
     # luoghi e date
     ("Milan, Italy", "Milano, Italia"),
     ("Zurich, Switzerland", "Zurigo, Svizzera"),

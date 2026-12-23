@@ -1,0 +1,125 @@
+# Genera il sito e i PDF del CV sui computer di GitHub: sul proprio non serve installare nulla.
+#
+# A ogni push su main, o sul ramo prova, genera tutto e NON pubblica. Il ramo prova serve a
+# vedere i PDF senza toccare main. I PDF da controllare si scaricano da
+#   Actions > ultima esecuzione > Artifacts > cv-da-controllare
+# Per mettere online:
+#   Actions > Sito e CV > Run workflow > spunta "Metti online" > Run workflow
+#
+# Impostazione da fare una volta sola:
+#   Settings > Pages > Build and deployment > Source: GitHub Actions
+# Con "Deploy from a branch" GitHub pubblicherebbe a ogni push i file del repository cosi
+# come sono, PDF vecchi compresi, senza passare da qui.
+
+name: Sito e CV
+
+on:
+  push:
+    branches: [main, prova]
+  workflow_dispatch:
+    inputs:
+      pubblica:
+        description: Metti online
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sito-e-cv
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # dichiarata, perche cosi un errore di Python non viene nascosto da "| tee"
+    shell: bash
+
+jobs:
+  genera:
+    name: Genera sito e PDF
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Non aggiungere texlive-fonts-extra: contiene Source Sans Pro, che prenderebbe il
+      # posto di Roboto e cambierebbe il carattere del CV.
+      - name: Installa LaTeX
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            texlive-xetex texlive-latex-extra lmodern
+
+      # I PDF del repository si tolgono prima: se la compilazione fallisse, resterebbero
+      # quelli vecchi e sembrerebbe tutto a posto.
+      - name: Genera
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          rm -f CV_*.pdf
+          python3 src/aggiorna.py | tee registro.txt
+
+      - name: Raccogli i PDF e i registri di LaTeX
+        if: ${{ !cancelled() }}
+        run: |
+          shopt -s nullglob
+          mkdir -p controllo
+          for pdf in CV_*.pdf; do
+            cp "$pdf" controllo/
+          done
+          for log in ../_build_cv/*/*/resume.log; do
+            lingua=$(basename "$(dirname "$log")")
+            cp "$log" "controllo/latex_$lingua.log"
+            pagine=$(sed -n 's/^Output written on resume\.pdf (\([0-9]*\) page.*/\1/p' "$log")
+            echo "- CV $lingua, pagine: ${pagine:-nessuna}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Rendi scaricabili i PDF
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cv-da-controllare
+          path: controllo/
+          retention-days: 30
+
+      # xelatex puo produrre un PDF anche con errori: qui si ferma tutto prima di pubblicare.
+      - name: Fermati se ci sono errori
+        run: |
+          if grep -E 'ERRORE:|FALLITO|NON pubblicato' registro.txt; then
+            echo "::error::La generazione ha segnalato errori: vedi le righe qui sopra."
+            exit 1
+          fi
+
+      # Online vanno solo i file del sito, non i sorgenti del CV e gli script.
+      - name: Prepara i file del sito
+        run: |
+          ls CV_*_EN.pdf CV_*_IT.pdf
+          mkdir _site
+          cp index.html photo.jpg robots.txt sitemap.xml google*.html CV_*.pdf _site/
+          oggi=$(TZ=Europe/Rome date +%F)
+          sed -i -E "s#<lastmod>[^<]*</lastmod>#<lastmod>$oggi</lastmod>#" _site/sitemap.xml
+
+      - name: Consegna il sito a GitHub Pages
+        if: ${{ inputs.pubblica && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  pubblica:
+    name: Metti online
+    needs: genera
+    if: ${{ inputs.pubblica && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblicazione.outputs.page_url }}
+    steps:
+      - id: pubblicazione
+        uses: actions/deploy-pages@v5

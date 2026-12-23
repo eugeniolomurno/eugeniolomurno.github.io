@@ -9,12 +9,13 @@ Dove stanno i dati, e cosa aggiorna cosa:
 
   src/data.py                          SITO + CV
       bio, metriche, formazione ed esperienza, progetti (sigle, ruoli, periodi),
-      didattica (14 corsi con le ore), supervisioni (25 magistrali + 2 dottorati),
+      didattica (15 corsi con le ore), supervisioni (25 magistrali + 2 dottorati),
       riconoscimenti, aree di ricerca, pubblicazioni selezionate, etichette bilingui.
 
   curriculum_vitae/resume/*.tex        SOLO CV
       journalpublications.tex          elenco completo delle pubblicazioni su rivista
       conferencepublications.tex       elenco completo a conferenze e workshop
+      preprints.tex                    lavori in revisione, senza dire dove
       projects.tex                     descrizioni, ID di finanziamento, siti
       awards_and_prizes.tex            dettagli del premio Fibonacci
       competitions.tex                 competizioni
@@ -25,13 +26,13 @@ Dove stanno i dati, e cosa aggiorna cosa:
       i .tex qui sopra sono in inglese; la tabella li traduce voce per voce.
       Aggiungendo una pubblicazione con termini nuovi, controlla che siano coperti.
 
-Attenzione: le pubblicazioni stanno in due posti. Le cinque selezionate del sito sono
+Attenzione: le pubblicazioni stanno in due posti. Le sei selezionate del sito sono
 in data.py, l'elenco completo del CV nei .tex. Aggiungendone una importante, va messa
 in entrambi.
 
 Serve xelatex per i CV. Il sito non richiede nulla oltre a Python.
 """
-import os, subprocess, sys
+import os, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -50,8 +51,8 @@ def sito():
 
 
 def cv():
-    if not any(os.access(os.path.join(p, "xelatex"), os.X_OK)
-               for p in os.environ.get("PATH", "").split(os.pathsep)):
+    # shutil.which e non una ricerca a mano nel PATH: su Windows il file e xelatex.exe
+    if not shutil.which("xelatex"):
         print("\n!! xelatex non trovato: i CV non possono essere compilati.")
         print("   Il sito si rigenera lo stesso con: python3 src/aggiorna.py sito")
         return False
