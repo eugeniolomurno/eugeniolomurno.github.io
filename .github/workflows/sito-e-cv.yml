@@ -88,8 +88,10 @@ jobs:
       # xelatex puo produrre un PDF anche con errori: qui si ferma tutto prima di pubblicare.
       - name: Fermati se ci sono errori
         run: |
-          if grep -E 'ERRORE:|FALLITO|NON pubblicato' registro.txt; then
-            echo "::error::La generazione ha segnalato errori: vedi le righe qui sopra."
+          if grep -E 'ERRORE:|FALLITO|NON pubblicato' registro.txt | sort -u | sed 's/^ */::error::/'; then
+            # il primo errore con le righe attorno: si legge dalla pagina dell'esecuzione,
+            # senza scaricare il registro
+            grep -h -m1 -A5 '^! ' controllo/latex_*.log | head -6 | sed 's/^/::error::/' || true
             exit 1
           fi
 

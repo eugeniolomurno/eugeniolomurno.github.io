@@ -314,12 +314,13 @@ PREAMBLE = r"""
   \cleaders\copy2\hskip\wd2\kern0pt}}
 
 % --- voci con la data a destra: le scrive sezione_tex() ---
-% Due colonne separate: nessuna riga di testo passa sotto la data. #1 anni, #2 testo
+% Due colonne separate: nessuna riga di testo passa sotto la data.
+% #1 righe a destra (gli anni, e sotto l'eventuale collegamento), #2 testo
+\newcommand*{\rigaanni}[1]{\rigavoce{\slshape\color{graytext}}{\mbox{#1}}}
 \newcommand{\vocedata}[2]{%
   \noindent
   \begin{minipage}[t]{\dimexpr\linewidth-2.6cm\relax}\raggedright #2\end{minipage}\hfill
-  \begin{minipage}[t]{2.4cm}\raggedleft
-    \rigavoce{\slshape\color{graytext}}{\mbox{#1}}\end{minipage}\par}
+  \begin{minipage}[t]{2.4cm}\raggedleft #1\end{minipage}\par}
 % Titoletto di un gruppo di voci, con un filetto e il numero di voci in fondo.
 % \Needspace: non resta da solo a fine pagina.
 \newcommand{\titologruppo}[2]{%
@@ -403,8 +404,9 @@ SEZ_SOPRA, SEZ_SOTTO, GRUPPO_FRA = "5.18mm", "0.88mm", "3.6mm"
 CORSI = [(("bsc", "msc", "phd"), {"en": "University courses", "it": "Corsi universitari"}),
          (("techcamp",), {"en": "Summer school", "it": "Summer school"}),
          (("corporate",), {"en": "Corporate courses", "it": "Corsi aziendali"})]
-LIVELLO = {"bsc": {"en": "BSc", "it": "triennale"}, "msc": {"en": "MSc", "it": "magistrale"},
-           "phd": {"en": "PhD", "it": "dottorato"}}
+LIVELLO = {"bsc": {"en": "BSc course", "it": "corso triennale"},
+           "msc": {"en": "MSc course", "it": "corso magistrale"},
+           "phd": {"en": "PhD course", "it": "corso di dottorato"}}
 
 
 def _link(url, testo):
@@ -425,6 +427,21 @@ def _rimando(url):
     return _link(url, testo if len(testo) <= 40 else testo.split("/")[0])
 
 
+# Chi conserva la pagina: il nome si legge anche su carta, "link" non diceva niente.
+FONTI = (("politesi.polimi.it", "POLITesi"), ("diva-portal.org", "DiVA"),
+         ("kaggle.com", "Kaggle"), ("deib.polimi.it", "DEIB"))
+
+
+def _fonte(url):
+    """Il collegamento di una tesi o di una competizione, da mettere sotto gli anni."""
+    if not url:
+        return ""
+    for sito, nome in FONTI:
+        if sito in url:
+            return _link(url, nome)
+    raise ValueError("manca in FONTI il nome del sito: %s" % url)
+
+
 def _lega(titolo):
     """L'ultima parola corta resta con la precedente: "Farming 4.0" non si divide."""
     return re.sub(r" (\S{1,4})$", r"~\1", titolo.strip())
@@ -441,7 +458,8 @@ def sezione_tex(titolo, gruppi, fra="3.0mm"):
     """Una sezione di voci con il testo a sinistra e gli anni a destra.
 
     gruppi e una lista di (titoletto o "", nota a destra del titoletto, voci); una voce e
-    (anni, titolo, righe), e ogni riga e la lista dei dati da separare con un punto."""
+    (anni, titolo, righe), e ogni riga e la lista dei dati da separare con un punto. Un
+    quarto dato, se c'e, e il collegamento da mettere sotto gli anni."""
     o = [titolo,
          r"\begingroup\setlength{\parskip}{0pt}\setlength{\parindent}{0pt}\hyphenpenalty=10000",
          r"\par\nopagebreak\vspace{%s}" % SEZ_SOPRA]
@@ -450,10 +468,11 @@ def sezione_tex(titolo, gruppi, fra="3.0mm"):
             o.append(r"\vspace{%s}" % GRUPPO_FRA)
         if gruppo:
             o.append(r"\titologruppo{%s}{%s}" % (gruppo, nota))
-        for j, (anni, tit, righe) in enumerate(voci):
+        for j, (anni, tit, righe, *lato) in enumerate(voci):
             if j:
                 o.append(r"\vspace{%s}" % fra)
-            o += [r"\vocedata{%s}{%%" % anni, r"  \rigatitolo{%s}" % _lega(tit)]
+            destra = r"\rigaanni{%s}" % anni + "".join(r"\rigagrigia{%s}" % x for x in lato if x)
+            o += [r"\vocedata{%s}{%%" % destra, r"  \rigatitolo{%s}" % _lega(tit)]
             o += [r"  \rigagrigia{%s}" % r"\puntino{}".join(r) for r in righe if r]
             o[-1] += "}"
     return "\n".join(o + [r"\vspace{%s}\endgroup" % SEZ_SOTTO, ""])
@@ -467,10 +486,13 @@ def voci_tex(t, nome, lang):
     voci = []
     for blk in t.split(r"\cventry")[1:]:
         sotto, titolo, _luogo, data, corpo = _fields(blk, 5)
-        dati = []
+        dati, lato = [], ""
         for it in corpo.split(r"\item")[1:]:
             it = _fields(it, 1)[0].strip()
             url = re.search(r"\\url\{([^}]*)\}", it)
+            if url and nome == "competitions":          # come nelle tesi, sotto l'anno
+                lato = _fonte(url.group(1))
+                continue
             it = re.sub(r"^(Framework|Ambito):\s*", "", it)
             # etichetta corta: con quella lunga il titolo della tesi non sta su una riga
             it = re.sub(r"^PhD Thesis:", "Thesis:", re.sub(r"^Tesi di dottorato:", "Tesi:", it))
@@ -481,7 +503,7 @@ def voci_tex(t, nome, lang):
             righe = [[x] for x in dati]
         else:
             righe = [dati]
-        voci.append((_anni(data, lang), titolo, [[sotto]] + righe))
+        voci.append((_anni(data, lang), titolo, [[sotto]] + righe, lato))
     return sezione_tex(re.search(r"\\cvsection(\[[^\]]*\])?\{[^{}]*\}", t).group(0),
                        [("", "", voci)])
 
@@ -494,10 +516,10 @@ CITY = {"en": "Milan, Italy", "it": "Milano, Italia"}
 def tutoring_tex(lang):
     """Didattica generata da data.py, divisa per tipo di corso.
 
-    Due righe sotto il titolo: ente, ruolo ed edizioni; poi docente e ore, che sono il
-    dato che il conteggio complessivo somma."""
-    prof, ore = {"en": ("Professor", "teaching hours"),
-                 "it": ("Docente", "ore di didattica")}[lang]
+    Due righe sotto il titolo, ognuna una frase sola e senza punti in mezzo: dove, e cosa
+    ho fatto. Le ore sono il dato che il conteggio complessivo somma."""
+    con, e, ore = {"en": ("with", "and", "teaching hours"),
+                   "it": ("con", "e", "ore di didattica")}[lang]
     corso, corsi = {"en": ("course", "courses"), "it": ("corso", "corsi")}[lang]
     gruppi = []
     for tipi, titolo in CORSI:
@@ -506,15 +528,17 @@ def tutoring_tex(lang):
             if t["kind"] not in tipi:
                 continue
             # la barra separava due nomi di ente: fra due nomi ci va una virgola
-            dove = [tex(t["org"].replace("&amp;", "&")).replace(" | ", ", ")]
+            dove = tex(t["org"].replace("&amp;", "&")).replace(" | ", ", ")
             if t["kind"] in LIVELLO:                    # gli altri lo dicono gia nel titoletto
-                dove.append(LIVELLO[t["kind"]][lang])
+                dove += ", " + LIVELLO[t["kind"]][lang]
+            ruolo = tex(L(D.VOC[t["role"]], lang))
+            if t.get("prof"):                           # "e" fra due nomi: la virgola separa i dati
+                nomi = [re.sub(r"\. ", ".~", tex(n)) for n in t["prof"].split(", ")]
+                ruolo += " %s %s" % (con, (" %s " % e).join(nomi))
             ed = t["editions"]
-            dove.append("%s, %d %s" % (tex(L(D.VOC[t["role"]], lang)), ed,
-                                       tex(L(D.VOC["editions" if ed > 1 else "edition"], lang)).lower()))
-            con = ["%s: %s" % (prof, tex(t["prof"]))] if t.get("prof") else []
-            voci.append((_anni(tex(_period(t, lang)), lang), tex(t["course"]),
-                         [dove, con + ["%d %s" % (t["hours"], ore)]]))
+            fatto = "%s, %d %s, %d %s" % (
+                ruolo, ed, tex(L(D.VOC["editions" if ed > 1 else "edition"], lang)).lower(), t["hours"], ore)
+            voci.append((_anni(tex(_period(t, lang)), lang), tex(t["course"]), [[dove], [fatto]]))
         if voci:
             gruppi.append((titolo[lang], "%d %s" % (len(voci), corso if len(voci) == 1 else corsi), voci))
     if sum(len(g[2]) for g in gruppi) != len(D.TEACHING):
@@ -612,7 +636,7 @@ def supervision_tex(lang):
     gruppi = []
     for titolo, tesi in zip(lab, (D.PHD_SUPERVISION, D.SUPERVISION)):
         voci = [(_anni(tex(D.period_of(period, lang)), lang), tex(title),
-                 [[tex(student)] + ([_link(url, "link")] if url else []) + [tex(kw)]])
+                 [[tex(student), tex(kw)]], _fonte(url))
                 for title, student, period, url, kw in tesi]
         if voci:
             gruppi.append((titolo, "%d %s" % (len(voci), una if len(voci) == 1 else tante), voci))
@@ -986,7 +1010,8 @@ def _voce_pub(blk):
 
 
 def pubblicazioni_tex(t, nome):
-    """Riscrive un elenco di pubblicazioni: titolo, autori, poi sede, stato e link.
+    """Riscrive un elenco di pubblicazioni, quattro righe a voce: titolo, autori, sede e, da
+    solo, il DOI o lo stato. Nei preprint, che non hanno sede, lo stato e poi l'arXiv.
 
     L'anno sta a sinistra di un filo che unisce tutta la sezione, una volta per gruppo."""
     t = "\n".join(r for r in t.split("\n") if not r.lstrip().startswith("%"))
@@ -1000,15 +1025,14 @@ def pubblicazioni_tex(t, nome):
         anno = r"\rigaanno{%s}" % v["anno"]
         if i and voci[i - 1]["anno"] == v["anno"]:
             anno = r"\annocontinua{%s}{%s:%d}{%s}" % (eti, nome, i - 1, v["anno"])
-        dati = [v["sede"]] if v["sede"] else []                  # nei preprint non c'e
-        if v["stato"]:
-            dati.append(r"\mbox{\slshape %s}" % v["stato"])
-        dati += [_rimando(u) for u in v["link"]]
+        stato = [r"\mbox{\slshape %s}" % v["stato"]] if v["stato"] else []
+        link = [_rimando(u) for u in v["link"]]
+        righe = [[v["sede"]], stato + link] if v["sede"] else [stato, link]
         o += [r"\vocefilo{%s}{%%" % anno,
               r"  \rigatitolo{%s}" % v["titolo"],
-              r"  \rigatesto{%s}" % v["autori"],
-              r"  \rigagrigia{%s}}{%s}{%s}" % (r"\puntino{}".join(dati),
-                                               "0pt" if ultima else PUB_FRA + "+0.6mm", eti)]
+              r"  \rigatesto{%s}" % v["autori"]]
+        o += [r"  \rigagrigia{%s}" % r"\puntino{}".join(r) for r in righe if r]
+        o[-1] += "}{%s}{%s}" % ("0pt" if ultima else PUB_FRA + "+0.6mm", eti)
         if not ultima:
             o.append(r"\vspace{%s}" % PUB_FRA)
     return "\n".join(o + [r"\vspace{%s}\endgroup" % SEZ_SOTTO, ""])

@@ -88,6 +88,10 @@ TR = [
     ("position on Genhack leaderboard", "nella classifica Genhack"),
     ("position on Kaggle leaderboard", "nella classifica Kaggle"),
     ("MUR Announcement No. 341 of 15/03/2022 ID:", "Avviso MUR n. 341 del 15/03/2022, ID:"),
+    # la stessa pagina, nella lingua del CV
+    ("https://www.polimi.it/en/research/partnerships-with-companies-jrp/essilorluxottica",
+     "https://www.polimi.it/ricerca/partnership-con-le-imprese-jrp/essilorluxottica"),
+    ("https://www.deib.polimi.it/eng/news/details/", "https://www.deib.polimi.it/ita/notizie/dettagli/"),
     # luoghi e date
     ("Milan, Italy", "Milano, Italia"),
     ("Zurich, Switzerland", "Zurigo, Svizzera"),

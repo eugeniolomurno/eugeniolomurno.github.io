@@ -96,7 +96,7 @@ PROFILE = {
             "target='_blank' rel='noopener'>FAIR</a> project, and continues today &mdash; in the "
             "Lombardy-funded <em>PREDICT</em> project &mdash; with cutting-edge generative techniques for "
             "synthesising and privately sharing medical images and data. I am also part of the "
-            "<a href='https://www.essilorluxottica.com/it/careers/smart-eyewear-lab/' target='_blank' "
+            "<a href='https://www.polimi.it/en/research/partnerships-with-companies-jrp/essilorluxottica' target='_blank' "
             "rel='noopener'>SEL</a> (Smart Eyewear Lab), a joint research platform of EssilorLuxottica "
             "and Politecnico di Milano, where I work on quantised neural architecture "
             "search for edge devices.",
@@ -119,7 +119,7 @@ PROFILE = {
             "e nel progetto PNRR <a href='https://fondazione-fair.it/' target='_blank' rel='noopener'>FAIR</a>, "
             "e prosegue oggi &mdash; nel progetto <em>PREDICT</em> finanziato da Regione Lombardia &mdash; "
             "con tecniche generative all'avanguardia per sintetizzare e condividere in maniera privata immagini e dati medici. "
-            "Faccio inoltre parte dello <a href='https://www.essilorluxottica.com/it/careers/smart-eyewear-lab/' "
+            "Faccio inoltre parte dello <a href='https://www.polimi.it/ricerca/partnership-con-le-imprese-jrp/essilorluxottica' "
             "target='_blank' rel='noopener'>SEL</a> (Smart Eyewear Lab), piattaforma di ricerca congiunta di "
             "EssilorLuxottica e Politecnico di Milano, dove mi occupo di neural "
             "architecture search quantizzato per dispositivi edge.",
@@ -188,7 +188,7 @@ PROJECTS = [
      "info": {"en": "Joint Research Platform, Politecnico di Milano and EssilorLuxottica",
               "it": "Joint Research Platform, Politecnico di Milano ed EssilorLuxottica"},
      "period": {"en": "2026 — <span class='pres'>present</span>", "it": "2026 — <span class='pres'>in corso</span>"},
-     "url": "https://www.essilorluxottica.com/it/careers/smart-eyewear-lab/"},
+     "url": "https://www.polimi.it/en/research/partnerships-with-companies-jrp/essilorluxottica"},
     {"acro": "PREDICT",
      "full": "Predictive Response and Disease Evaluation in Ovarian Cancer with Generative AI",
      "role": {"en": "AI Scientific Lead", "it": "Responsabile scientifico IA"},
@@ -324,12 +324,14 @@ SUPERVISION = [
      "https://www.politesi.polimi.it/handle/10589/252794",
      "Anomaly Detection | Vision-Language Models | Industrial Inspection"),
     ("TARDIS: Tabular Distillation and Inference-time Sampling framework",
-     "Filippo Balzarini &amp; Francesco Benelle", "2025 \u2014 2026", "",
+     "Filippo Balzarini &amp; Francesco Benelle", "2025 \u2014 2026",
+     "https://www.politesi.polimi.it/handle/10589/252253",
      "Tabular Data | Knowledge Distillation | Inference-Time Sampling"),
     ("CONVERSE: Discovering Patient Groups in Survival Data via Deep Latent Clustering", "Pinar Erbil",
-     "2025 \u2014 2026", "", "Survival Analysis | Deep Latent Clustering | Patient Stratification"),
+     "2025 \u2014 2026", "https://www.politesi.polimi.it/handle/10589/252058",
+     "Survival Analysis | Deep Latent Clustering | Patient Stratification"),
     ("Generating ovarian cancer CT volumes via multimodal conditioning", "Carlotta Pecchiari",
-     "2024 \u2014 2026", "",
+     "2024 \u2014 2026", "https://www.politesi.polimi.it/handle/10589/253477",
      "Medical Imaging | 3D Generation | Multimodal Conditioning"),
     ("Enhancing Contrastive Learning with Synthetic Data from Text-to-Image Models", "Leonardo Brusini",
      "2024 \u2014 2025", "https://www.politesi.polimi.it/handle/10589/246635",
@@ -392,7 +394,7 @@ COMPETITIONS = [
      "org": "Politecnico di Milano &amp; Vodafone", "place": {"en": "Milan, Italy", "it": "Milano, Italia"}, "year": "2018"},
     {"medal": "bronze", "rank": "3 / 98", "name": "The Mostly AI Prize",
      "org": "Mostly AI", "place": {"en": "Milan, Italy", "it": "Milano, Italia"}, "year": "2025"},
-    {"medal": "bronze", "rank": "3 / 36", "name": "Genhack 2 — Climate Change Risk Modelling",
+    {"medal": "bronze", "rank": "3 / 64", "name": "Genhack 2 — Climate Change Risk Modelling",
      "org": "École Polytechnique &amp; BNP Paribas", "place": {"en": "Paris, France", "it": "Parigi, Francia"}, "year": "2023"},
 ]
 
